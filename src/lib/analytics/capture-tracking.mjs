@@ -15,7 +15,7 @@ function syncVisitorStorage() {
   } catch { /* storage unavailable */ }
 }
 
-function visitorId() {
+export function getCaptureVisitorId() {
   if (visitor) return visitor;
   let stored;
   try {
@@ -26,6 +26,10 @@ function visitorId() {
   return visitor;
 }
 
+let escapedChat = false;
+export function markChatEscape() { escapedChat = true; }
+export function captureFormVariant() { return escapedChat ? 'chat-escape' : 'form'; }
+
 export function trackCapture(endpoint, surface, variant = 'form') {
   if (typeof window !== 'undefined' && !listening) {
     listening = true;
@@ -34,12 +38,13 @@ export function trackCapture(endpoint, surface, variant = 'form') {
   }
   const seen = new Set();
   let journey;
+  let formStarted = false;
   let stopView = () => {};
 
   function emit(event) {
     if (!endpoint || seen.has(event)) return;
     try {
-      const visitor_id = visitorId();
+      const visitor_id = getCaptureVisitorId();
       journey ??= crypto.randomUUID();
       seen.add(event);
       const body = JSON.stringify({ event, surface, variant, visitor_id, journey_id: journey });
@@ -53,9 +58,11 @@ export function trackCapture(endpoint, surface, variant = 'form') {
   return {
     observe(element) {
       if (!endpoint || !element || typeof IntersectionObserver !== 'function' || seen.has('view')) return () => {};
+      const experiment = element.closest('[data-s57]');
       let intersects = false;
       const viewed = () => {
-        if (!intersects || document.visibilityState !== 'visible') return;
+        if (!intersects || document.visibilityState !== 'visible' ||
+            (experiment && experiment.dataset.s57Showing !== variant)) return;
         emit('view');
         stopView();
       };
@@ -65,13 +72,21 @@ export function trackCapture(endpoint, surface, variant = 'form') {
       });
       stopView = () => {
         observer.disconnect();
+        experiment?.removeEventListener('s57:showing-change', viewed);
         document.removeEventListener('visibilitychange', viewed);
       };
       document.addEventListener('visibilitychange', viewed);
+      experiment?.addEventListener('s57:showing-change', viewed);
       observer.observe(element);
       return stopView;
     },
-    start() { emit('start'); },
+    start() {
+      if (variant === 'form' && !formStarted && (surface === 'quiz' || surface === 'contato')) {
+        formStarted = true;
+        document.dispatchEvent(new CustomEvent('s57:form-start', { detail: surface }));
+      }
+      emit('start');
+    },
     finish() { emit('finish'); },
   };
 }

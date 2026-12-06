@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { captureFormVariant } from "../../lib/analytics/capture-tracking.mjs";
 import { useCaptureTracking } from "../../lib/analytics/use-capture-tracking";
 import { gsap } from "gsap";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
@@ -134,7 +135,7 @@ export default function QuizIsland() {
       name: name.trim(),
       phone,
       captcha: captchaToken,
-      quiz: envelope,
+      quiz: { ...envelope, variante: captureFormVariant() },
       submittedAt: new Date().toISOString(),
     };
 

@@ -1,0 +1,75 @@
+---
+interface Props {
+  surface: 'psiativa-diagnostico' | 'locuz-briefing';
+  captchaKey: string;
+}
+const { surface, captchaKey } = Astro.props;
+const endpoint = import.meta.env.PUBLIC_S57_CONVERSA_ENDPOINT || '';
+const trackingEndpoint = import.meta.env.PUBLIC_CAPTURE_TRACKING_ENDPOINT || '';
+const formId = `s57-form-${surface}`;
+---
+
+{endpoint && captchaKey ? (
+  <div data-s57 data-surface={surface} data-endpoint={endpoint} data-tracking={trackingEndpoint} data-captcha-key={captchaKey}>
+    <section data-s57-panel hidden aria-labelledby={`s57-title-${surface}`}>
+      <h2 id={`s57-title-${surface}`} data-s57-copy="title">Responda por chat</h2>
+      <p data-s57-notice>Você está conversando com uma IA.</p>
+      <ol data-s57-history aria-live="polite" aria-relevant="additions"></ol>
+      <p data-s57-status role="status"></p>
+      <div data-s57-start>
+        <div data-s57-captcha></div>
+        <button type="button" data-s57-begin data-s57-copy="begin" disabled>Começar conversa</button>
+      </div>
+      <form data-s57-message hidden>
+        <label for={`s57-message-${surface}`} data-s57-copy="label">Sua mensagem</label>
+        <textarea id={`s57-message-${surface}`} rows="2" maxlength="1000" required></textarea>
+        <button type="submit" data-s57-copy="send">Enviar mensagem</button>
+      </form>
+      <div data-s57-summary hidden>
+        <dl></dl>
+        <p data-s57-consent></p>
+        <button type="button" data-s57-confirm data-s57-copy="confirm">Confirmar e enviar</button>
+        <button type="button" data-s57-edit data-s57-copy="edit">Quero corrigir</button>
+      </div>
+      <a data-s57-escape data-s57-copy="escape" href={`#${formId}`}>Prefiro preencher o formulário</a>
+    </section>
+    <div data-s57-form id={formId} tabindex="-1"><slot /></div>
+  </div>
+) : <slot />}
+
+<script>
+  import { mountCaptureConversation } from './capture-conversation.mjs';
+  document.querySelectorAll('[data-s57]').forEach(mountCaptureConversation);
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  [data-s57-panel] {
+    max-width: 44rem;
+    margin: 2rem auto;
+    padding: clamp(1rem, 4vw, 2rem);
+    border: 1px solid var(--border, currentColor);
+    border-radius: 1rem;
+    background: var(--bg-card, transparent);
+  }
+  h2 { margin: 0 0 .5rem; }
+  ol { display: grid; gap: .65rem; max-height: 21rem; overflow: auto; padding: 0; list-style: none; }
+  ol:empty, [data-s57-status]:empty { display: none; }
+  ol :global(li) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--border, currentColor);
+    border-radius: .65rem;
+    padding: .65rem .85rem;
+    max-width: 90%;
+  }
+  ol :global(li[data-role="user"]) { justify-self: end; }
+  label { display: block; margin-bottom: .35rem; }
+  textarea { display: block; width: 100%; margin: 0 0 .65rem; padding: .55rem; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .35rem; }
+  button { margin: .45rem .4rem .45rem 0; padding: .45rem .7rem; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: .35rem; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  dl { overflow-wrap: anywhere; }
+  dl :global(dt) { font-weight: 600; margin-top: .7rem; }
+  dl :global(dd) { margin-left: 0; }
+  a { display: inline-block; margin-top: .8rem; text-decoration: underline; }
+</style>

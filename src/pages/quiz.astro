@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ParticleField from "../components/ui/ParticleField.astro";
+import CaptureConversation from "../components/capture/CaptureConversation.astro";
 import QuizIsland from "../components/quiz/QuizIsland.tsx";
 import {
   breadcrumbSchema,
@@ -101,7 +102,9 @@ const schema = [
   <!-- ── O quiz (island) ──────────────────────────────────── -->
   <section class="quiz-tool">
     <div class="container quiz-tool-inner">
-      <QuizIsland client:visible />
+      <CaptureConversation surface="psiativa-diagnostico" captchaKey={import.meta.env.PUBLIC_HCAPTCHA_SITE_KEY || ""}>
+        <QuizIsland client:visible />
+      </CaptureConversation>
     </div>
   </section>
 
