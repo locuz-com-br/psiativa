@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useCaptureTracking } from "../../lib/analytics/use-capture-tracking";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
 import PhoneInput from "react-phone-number-input";
 import "react-phone-number-input/style.css";
@@ -142,6 +143,7 @@ const COPY = {
 type Status = "idle" | "sending" | "sent" | "error" | "captcha_required" | "phone_required";
 
 export default function CalculadoraIsland() {
+  const tracking = useCaptureTracking("calculadora");
   const lang = useSiteLang();
   const c = COPY[lang];
   // Opções de config resolvidas pro idioma (Segmented recebe strings puras).
@@ -237,6 +239,7 @@ export default function CalculadoraIsland() {
       // vira tela de sucesso e o lead se perde em silêncio.
       const data = (await res.json().catch(() => null)) as RevealPayload | null;
       if (res.ok && data?.ok !== false) {
+        tracking.finish();
         setStatus("sent");
         if (data && data.ok && typeof data.investimentoAPartirDe === "number") {
           setReveal(data); // números travados, computados no servidor
@@ -257,7 +260,7 @@ export default function CalculadoraIsland() {
   const done = reveal !== null || handoffOnly;
 
   return (
-    <div className="calc-roi">
+    <div ref={tracking.ref} className="calc-roi">
       <style>{CSS}</style>
 
       {/* ── Seletores (§1) ───────────────────────────────────── */}
@@ -268,7 +271,7 @@ export default function CalculadoraIsland() {
             <Segmented
               options={perfilOptions}
               value={perfil}
-              onChange={(v) => setPerfil(v as Perfil)}
+              onChange={(v) => { tracking.start(); setPerfil(v as Perfil); }}
               name="perfil"
             />
           </div>
@@ -277,7 +280,7 @@ export default function CalculadoraIsland() {
             <Segmented
               options={produtoOptions}
               value={produto}
-              onChange={(v) => setProduto(v as Produto)}
+              onChange={(v) => { tracking.start(); setProduto(v as Produto); }}
               name="produto"
             />
           </div>
@@ -289,7 +292,10 @@ export default function CalculadoraIsland() {
         <span className="calc-eyebrow">{c.eyebrowNumeros}</span>
         <div className="calc-grid-inputs">
           {FIELDS.map((f) => (
-            <Field key={f.key} def={f} value={inputs[f.key]} onChange={(v, blur) => setField(f.key, v, blur)} lang={lang} />
+            <Field key={f.key} def={f} value={inputs[f.key]} onChange={(v, blur, userInput) => {
+              if (userInput) tracking.start();
+              setField(f.key, v, blur);
+            }} lang={lang} />
           ))}
         </div>
         <p className="calc-seal">{pick(SELO_PROJECAO, lang)}</p>
@@ -353,7 +359,7 @@ export default function CalculadoraIsland() {
                 className="calc-input"
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.currentTarget.value)}
+                onChange={(e) => { tracking.start(); setName(e.currentTarget.value); }}
                 placeholder={c.namePlaceholder}
                 autoComplete="name"
               />
@@ -367,7 +373,7 @@ export default function CalculadoraIsland() {
                 international
                 defaultCountry="BR"
                 value={phone}
-                onChange={setPhone}
+                onChange={(value) => { tracking.start(); setPhone(value); }}
                 placeholder={c.phonePlaceholder}
                 className="calc-phone"
               />
@@ -449,7 +455,7 @@ function Field({
 }: {
   def: FieldDef;
   value: number;
-  onChange: (value: number, clampMin: boolean) => void;
+  onChange: (value: number, clampMin: boolean, userInput: boolean) => void;
   lang: Lang;
 }) {
   const id = `calc-${def.key}`;
@@ -460,7 +466,7 @@ function Field({
         {pick(def.label, lang)}
       </label>
       <div className="calc-input-row">
-        <button type="button" className="calc-step" aria-label={cc.decrease} onClick={() => onChange(value - def.step, true)}>
+        <button type="button" className="calc-step" aria-label={cc.decrease} onClick={() => onChange(value - def.step, true, true)}>
           −
         </button>
         <div className="calc-input-box">
@@ -477,13 +483,13 @@ function Field({
             onChange={(e) => {
               const raw = e.currentTarget.value;
               const num = raw === "" ? 0 : Number(raw);
-              if (Number.isFinite(num)) onChange(num, false);
+              if (Number.isFinite(num)) onChange(num, false, true);
             }}
-            onBlur={(e) => onChange(Number(e.currentTarget.value) || def.min, true)}
+            onBlur={(e) => onChange(Number(e.currentTarget.value) || def.min, true, false)}
           />
           {def.suffix && <span className="calc-affix calc-affix-suffix">{pick(def.suffix, lang)}</span>}
         </div>
-        <button type="button" className="calc-step" aria-label={cc.increase} onClick={() => onChange(value + def.step, true)}>
+        <button type="button" className="calc-step" aria-label={cc.increase} onClick={() => onChange(value + def.step, true, true)}>
           +
         </button>
       </div>

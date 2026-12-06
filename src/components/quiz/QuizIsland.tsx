@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useCaptureTracking } from "../../lib/analytics/use-capture-tracking";
 import { gsap } from "gsap";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
 import PhoneInput from "react-phone-number-input";
@@ -41,6 +42,7 @@ const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function QuizIsland() {
+  const tracking = useCaptureTracking("quiz");
   const lang = useSiteLang();
   const [phase, setPhase] = useState<Phase>("intro");
   const [qIndex, setQIndex] = useState(0);
@@ -83,6 +85,7 @@ export default function QuizIsland() {
   );
 
   function selectOption(questionId: string, optionId: string, label: string) {
+    tracking.start();
     setAnswers((prev) => ({ ...prev, [questionId]: { questionId, optionId, label } }));
     // Auto-avança: próxima pergunta ou resultado.
     if (qIndex < total - 1) {
@@ -161,6 +164,7 @@ export default function QuizIsland() {
       // vira tela de sucesso e o lead se perde em silêncio.
       const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
       if (res.ok && data?.ok !== false) {
+        tracking.finish();
         setStatus("sent");
         setDone(true);
         captchaRef.current?.resetCaptcha();
@@ -179,7 +183,7 @@ export default function QuizIsland() {
   const pct = phase === "result" ? 100 : Math.round(((qIndex + 1) / total) * 100);
 
   return (
-    <div className="quiz">
+    <div ref={tracking.ref} className="quiz">
       <style>{CSS}</style>
 
       {/* Barra de progresso (oculta na intro) */}

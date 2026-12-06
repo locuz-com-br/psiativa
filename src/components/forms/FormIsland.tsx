@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useCaptureTracking } from "../../lib/analytics/use-capture-tracking";
 import { gsap } from "gsap";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { SITE_CONFIG } from "../../config/site.config";
@@ -63,6 +64,7 @@ const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function FormIsland({ content, source, page }: Props) {
+  const tracking = useCaptureTracking("diagnostico");
   const questions = content.questions;
   const hasIntro = !!content.intro;
   const hasContact = !!content.contact?.enabled;
@@ -129,6 +131,7 @@ export default function FormIsland({ content, source, page }: Props) {
   }
 
   function handleChange(q: FormQuestion, value: AnswerValue, label?: string | string[]) {
+    tracking.start();
     const ans: FormAnswer = { questionId: q.id, type: q.type, value, label };
     setAnswers((prev) => ({ ...prev, [q.id]: ans }));
     setError(null);
@@ -210,7 +213,10 @@ export default function FormIsland({ content, source, page }: Props) {
       // inválidos), com { ok: false } no corpo. Sem ler o corpo, a recusa
       // vira tela de sucesso e o lead se perde em silêncio.
       const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
-      if (res.ok && data?.ok !== false) finish();
+      if (res.ok && data?.ok !== false) {
+        tracking.finish();
+        finish();
+      }
       else setStatus("error");
     } catch (err) {
       console.error("[forms] erro no envio:", err);
@@ -239,7 +245,7 @@ export default function FormIsland({ content, source, page }: Props) {
   const showProgress = phase === "questions" || phase === "contact";
 
   return (
-    <div className="nf">
+    <div ref={tracking.ref} className="nf">
       <style>{CSS}</style>
 
       {showProgress && (
